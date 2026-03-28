@@ -25,8 +25,8 @@ def generate_pipeline_gif(log_file: str) -> str:
     if count == 0:
         return "ERROR: 日志文件为空"
 
-    out_gif = "outputs/pipeline_flow.gif"
-    os.makedirs("outputs", exist_ok=True)
+    out_gif = os.path.join(os.path.dirname(log_file), "pipeline_flow.gif")
+    os.makedirs(os.path.dirname(log_file), exist_ok=True)
 
     # _viz_worker.py 与本文件同级（项目根目录）
     worker = os.path.join(os.path.dirname(os.path.dirname(__file__)), "_viz_worker.py")

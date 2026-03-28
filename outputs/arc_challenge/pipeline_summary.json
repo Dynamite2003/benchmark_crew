@@ -1,0 +1,13 @@
+{
+  "model": "llama3.1:8b",
+  "benchmark": "ARC-Challenge",
+  "total_elapsed_s": 289.0,
+  "log_entries": 64,
+  "outputs": {
+    "report": "outputs/arc_challenge/llama3.1_8b_report.md",
+    "qa_detail": "outputs/arc_challenge/qa_detail.md",
+    "gif": "outputs/arc_challenge/pipeline_flow.gif",
+    "log": "outputs/arc_challenge/pipeline_log.jsonl"
+  },
+  "finished_at": "2026-03-28 20:02:59"
+}

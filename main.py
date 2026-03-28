@@ -8,12 +8,15 @@ from tasks import create_tasks
 from pipeline_logger import logger
 
 load_dotenv()
-os.makedirs("outputs", exist_ok=True)
 
 MODEL_NAME     = "llama3.1:8b"
-BENCHMARK_NAME = "BIG-Bench Hard causal_judgement"
-RESULTS_FILE   = "data/results.jsonl"
-LOG_FILE       = "outputs/pipeline_log.jsonl"
+BENCHMARK      = "arc_challenge"           # causal_judgement | arc_challenge
+BENCHMARK_NAME = {
+    "causal_judgement": "BIG-Bench Hard causal_judgement",
+    "arc_challenge":    "ARC-Challenge",
+}[BENCHMARK]
+RESULTS_FILE   = f"data/{BENCHMARK}/results.jsonl"
+LOG_FILE       = f"outputs/{BENCHMARK}/pipeline_log.jsonl"
 
 AGENT_ROLES = [
     "Benchmark Runner",
@@ -26,6 +29,11 @@ AGENT_ROLES = [
 
 
 def main():
+    os.makedirs(f"outputs/{BENCHMARK}", exist_ok=True)
+
+    # 设置本次 benchmark 的日志路径
+    logger.set_log_file(LOG_FILE)
+
     # 清空旧日志
     if os.path.exists(LOG_FILE):
         os.remove(LOG_FILE)
@@ -39,6 +47,7 @@ def main():
         runner, parser, analyst, qa_reviewer, comparator, publisher,
         file_path=RESULTS_FILE,
         log_file=LOG_FILE,
+        benchmark=BENCHMARK,
     )
 
     tasks = [run_task, parse_task, stats_task, qa_task, compare_task, report_task]
@@ -64,30 +73,33 @@ def main():
     result = crew.kickoff(inputs={
         "model_name":     MODEL_NAME,
         "benchmark_name": BENCHMARK_NAME,
+        "benchmark":      BENCHMARK,
     })
     elapsed = round(time.time() - t0, 1)
     logger.restore_stdout(interceptor)
 
+    out_dir     = f"outputs/{BENCHMARK}"
+    report_file = f"{out_dir}/llama3.1_8b_report.md"
     summary = {
         "model":           MODEL_NAME,
         "benchmark":       BENCHMARK_NAME,
         "total_elapsed_s": elapsed,
         "log_entries":     len(logger.entries),
         "outputs": {
-            "report":    "outputs/llama3.1_8b_causal_judgment_report.md",
-            "qa_detail": "outputs/qa_detail.md",
-            "gif":       "outputs/pipeline_flow.gif",
+            "report":    report_file,
+            "qa_detail": f"{out_dir}/qa_detail.md",
+            "gif":       f"{out_dir}/pipeline_flow.gif",
             "log":       LOG_FILE,
         },
         "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
-    with open("outputs/pipeline_summary.json", "w", encoding="utf-8") as f:
+    with open(f"{out_dir}/pipeline_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
 
     print(f"\n{'='*60}")
-    print(f"  报告:      outputs/llama3.1_8b_causal_judgment_report.md")
-    print(f"  逐题对照:  outputs/qa_detail.md")
-    print(f"  GIF:       outputs/pipeline_flow.gif")
+    print(f"  报告:      {report_file}")
+    print(f"  逐题对照:  {out_dir}/qa_detail.md")
+    print(f"  GIF:       {out_dir}/pipeline_flow.gif")
     print(f"  日志:      {LOG_FILE}  ({len(logger.entries)} 条事件)")
     print(f"  耗时:      {elapsed}s")
     print("="*60)

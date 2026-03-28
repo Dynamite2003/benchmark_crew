@@ -10,8 +10,6 @@ import time
 import os
 from dataclasses import dataclass, field, asdict
 
-LOG_FILE = "outputs/pipeline_log.jsonl"
-
 AGENT_ROLES = [
     "Benchmark Data Parser",
     "Statistical Analyst",
@@ -36,7 +34,11 @@ class PipelineLogger:
         self._current_agent = ""
         self._current_task_idx = -1
         self._task_counter = 0
-        os.makedirs("outputs", exist_ok=True)
+        self._log_file = "outputs/pipeline_log.jsonl"
+
+    def set_log_file(self, path: str):
+        self._log_file = path
+        os.makedirs(os.path.dirname(path), exist_ok=True)
 
     def _log(self, event: str, agent: str = "", task_index: int = -1, **data):
         entry = LogEntry(
@@ -47,7 +49,7 @@ class PipelineLogger:
             data=data,
         )
         self.entries.append(entry)
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
+        with open(self._log_file, "a", encoding="utf-8") as f:
             f.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
 
     def log_task_start(self, task_index: int, description: str, agent_role: str):

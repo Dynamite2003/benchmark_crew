@@ -12,7 +12,6 @@ from crewai.tools import tool
 
 MODEL_NAME   = "llama3.1:8b"
 MAX_SAMPLES  = 30
-DATA_DIR     = "data"
 
 SYSTEM_PROMPTS = {
     "causal_judgement": (
@@ -46,8 +45,9 @@ def _run_causal_judgement() -> str:
     from datasets import load_dataset
     from ollama import chat
 
-    out_file = os.path.join(DATA_DIR, "causal_judgement_results.jsonl")
-    os.makedirs(DATA_DIR, exist_ok=True)
+    data_dir = os.path.join("data", "causal_judgement")
+    out_file = os.path.join(data_dir, "results.jsonl")
+    os.makedirs(data_dir, exist_ok=True)
 
     ds      = load_dataset("lukaemon/bbh", "causal_judgement", split="test")
     samples = list(ds)[:MAX_SAMPLES]
@@ -106,8 +106,9 @@ def _run_arc_challenge() -> str:
     from datasets import load_dataset
     from ollama import chat
 
-    out_file = os.path.join(DATA_DIR, "arc_challenge_results.jsonl")
-    os.makedirs(DATA_DIR, exist_ok=True)
+    data_dir = os.path.join("data", "arc_challenge")
+    out_file = os.path.join(data_dir, "results.jsonl")
+    os.makedirs(data_dir, exist_ok=True)
 
     ds      = load_dataset("allenai/ai2_arc", "ARC-Challenge", split="test")
     samples = list(ds)[:MAX_SAMPLES]
@@ -201,7 +202,7 @@ def run_or_load_benchmark(benchmark: str = "arc_challenge") -> str:
     if benchmark not in ("causal_judgement", "arc_challenge"):
         benchmark = "arc_challenge"
 
-    out_file = os.path.join(DATA_DIR, f"{benchmark}_results.jsonl")
+    out_file = os.path.join("data", benchmark, "results.jsonl")
 
     if os.path.exists(out_file):
         return _load_summary(out_file)

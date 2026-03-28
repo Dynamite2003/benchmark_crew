@@ -1,15 +1,58 @@
 from crewai import Task
 
+# Human-readable task descriptions per benchmark
+_BENCHMARK_LABELS = {
+    "causal_judgement": "BIG-Bench Hard causal_judgement",
+    "arc_challenge":    "ARC-Challenge (allenai/ai2_arc)",
+}
+
+_QA_DATASET_DESC = {
+    "causal_judgement": "加载 BBH causal_judgement 原始数据集获取完整题目",
+    "arc_challenge":    "直接从 results.jsonl 中读取完整题目和选项（ARC 数据已内嵌在结果文件中）",
+}
+
+_QA_ERROR_DESC = {
+    "causal_judgement": (
+        "- Yes/No 偏向（模型倾向答哪个）\n"
+        "   - 错误的题目类型（哪类因果推理场景更难）\n"
+        "   - 典型错误样例（列出 2-3 条最有代表性的错误）"
+    ),
+    "arc_challenge": (
+        "- 模型最常误选的选项（A/B/C/D 分布）\n"
+        "   - 错误的题目科学领域分布\n"
+        "   - 典型错误样例（列出 2-3 条最有代表性的错误）"
+    ),
+}
+
+_COMPARE_TASK_DESC = {
+    "causal_judgement": (
+        "调用工具查询 BIG-Bench causal_judgement 任务上的公开基线分数，重点查找：\n"
+        "1. GPT-4、GPT-3.5、PaLM 2 在 causal_judgement 上的 accuracy\n"
+        "2. LLaMA 系列开源模型的公开分数\n"
+        "3. Human baseline"
+    ),
+    "arc_challenge": (
+        "调用工具查询 ARC-Challenge 任务上的公开基线分数，重点查找：\n"
+        "1. GPT-4、GPT-3.5、PaLM 2 在 ARC-Challenge 上的 accuracy\n"
+        "2. LLaMA 系列开源模型的公开分数（尤其是 LLaMA-3.1-8B）\n"
+        "3. Human baseline 和 Random baseline (25%)"
+    ),
+}
+
 
 def create_tasks(runner, parser, analyst, qa_reviewer, comparator, publisher,
-                 file_path: str, log_file: str):
+                 file_path: str, log_file: str, benchmark: str = "arc_challenge"):
+
+    bench_label = _BENCHMARK_LABELS.get(benchmark, benchmark)
+    report_file = f"outputs/{benchmark}/llama3.1_8b_report.md"
 
     # ── Task 1: 确保推理结果就绪 ──────────────────────────────────────────────
     run_task = Task(
         description=f"""
 检查推理结果文件 {file_path} 是否存在。
-- 若文件不存在：调用工具自动对 BIG-Bench Hard causal_judgement 运行推理，
-  使用 llama3.1:8b，取前 20 条样本，将结果写入 {file_path}。
+- 若文件不存在：调用工具对 {bench_label} 运行推理，
+  使用 llama3.1:8b，取前 30 条样本，将结果写入 {file_path}。
+  工具调用时传入 benchmark="{benchmark}"。
 - 若文件已存在：直接返回文件的基本摘要（样本数、准确率）。
 """,
         expected_output="一句话说明结果文件状态（已存在/新生成）和准确率。",
@@ -66,15 +109,15 @@ def create_tasks(runner, parser, analyst, qa_reviewer, comparator, publisher,
     )
 
     # ── Task 4: 逐题对照分析 ──────────────────────────────────────────────────
+    qa_desc = _QA_DATASET_DESC.get(benchmark, "")
+    error_desc = _QA_ERROR_DESC.get(benchmark, "")
     qa_task = Task(
         description=f"""
 调用工具对 {file_path} 进行逐题对照分析：
-1. 加载 BBH causal_judgement 原始数据集获取完整题目
+1. {qa_desc}
 2. 与推理结果合并，生成逐题对照表，保存到 outputs/qa_detail.md
 3. 分析错误模式：
-   - Yes/No 偏向（模型倾向答哪个）
-   - 错误的题目类型（哪类因果推理场景更难）
-   - 典型错误样例（列出 2-3 条最有代表性的错误）
+   {error_desc}
 """,
         expected_output="""
 - 确认 outputs/qa_detail.md 已生成
@@ -85,14 +128,14 @@ def create_tasks(runner, parser, analyst, qa_reviewer, comparator, publisher,
     )
 
     # ── Task 5: 横向对比 ──────────────────────────────────────────────────────
+    compare_desc = _COMPARE_TASK_DESC.get(benchmark, "")
     compare_task = Task(
-        description="""
-调用工具查询 BIG-Bench causal_judgement 任务上的公开基线分数，重点查找：
-1. GPT-4、GPT-3.5、PaLM 2 在 causal_judgement 上的 accuracy
-2. LLaMA 系列开源模型的公开分数
-3. Human baseline
+        description=f"""
+{compare_desc}
 
-将 {model_name} 的 overall mean 与上述结果对比，说明其相对水平。
+调用工具时传入 task_name="{benchmark}"。
+
+将 {{model_name}} 的 overall mean 与上述结果对比，说明其相对水平。
 """,
         expected_output="""
 对比表：模型名 | accuracy | 来源
@@ -138,16 +181,16 @@ def create_tasks(runner, parser, analyst, qa_reviewer, comparator, publisher,
 - Pipeline 可视化：outputs/pipeline_flow.gif
 - 原始日志：{log_file}
 
-保存到：outputs/llama3.1_8b_causal_judgment_report.md
+保存到：{report_file}
 """,
-        expected_output="""
+        expected_output=f"""
 确认：
 1. GIF 已生成（文件大小 KB）
-2. 报告已保存到 outputs/llama3.1_8b_causal_judgment_report.md（含所有章节）
+2. 报告已保存到 {report_file}（含所有章节）
 """,
         agent=publisher,
         context=[parse_task, stats_task, qa_task, compare_task],
-        output_file="outputs/llama3.1_8b_causal_judgment_report.md",
+        output_file=report_file,
     )
 
     return run_task, parse_task, stats_task, qa_task, compare_task, report_task
