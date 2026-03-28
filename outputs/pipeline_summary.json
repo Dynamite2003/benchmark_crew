@@ -1,0 +1,13 @@
+{
+  "model": "llama3.1:8b",
+  "benchmark": "BIG-Bench Hard causal_judgement",
+  "total_elapsed_s": 209.2,
+  "log_entries": 63,
+  "outputs": {
+    "report": "outputs/llama3.1_8b_causal_judgment_report.md",
+    "qa_detail": "outputs/qa_detail.md",
+    "gif": "outputs/pipeline_flow.gif",
+    "log": "outputs/pipeline_log.jsonl"
+  },
+  "finished_at": "2026-03-28 19:28:25"
+}
